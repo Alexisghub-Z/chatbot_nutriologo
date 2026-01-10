@@ -1,0 +1,123 @@
+
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: nutricion_db
+    environment:
+      POSTGRES_DB: nutricion_db
+      POSTGRES_USER: nutricion_user
+      POSTGRES_PASSWORD: secure_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nutricion_user -d nutricion_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nutricion_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: nutricion_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - nutricion_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nutricion_backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://nutricion_user:secure_password@db:5432/nutricion_db
+      - REDIS_URL=redis://redis:6379
+    networks:
+      - nutricion_network
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nutricion_scheduler
+    command: python -m app.scheduler.scheduler
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://nutricion_user:secure_password@db:5432/nutricion_db
+      - REDIS_URL=redis://redis:6379
+    networks:
+      - nutricion_network
+    restart: unless-stopped
+
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: nutricion_frontend
+  #   ports:
+  #     - "5173:5173"
+  #   volumes:
+  #     - ./frontend:/app
+  #     - /app/node_modules
+  #   environment:
+  #     - VITE_API_URL=http://localhost:8000
+  #   networks:
+  #     - nutricion_network
+  #   restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: nutricion_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+      # - frontend
+    networks:
+      - nutricion_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  nutricion_network:
+    driver: bridge

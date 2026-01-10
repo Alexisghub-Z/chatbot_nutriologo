@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Sistema Nutriólogo - IA GPT-4o-mini</title>
+</head>
+<body>
+    <h1>🧪 Test Sistema Nutriólogo con IA</h1>
+
+    <hr>
+
+    <!-- PASO 1: LOGIN -->
+    <div id="login-section">
+        <h2>1. Login</h2>
+        <form id="loginForm">
+            <label>Email:</label><br>
+            <input type="email" id="loginEmail" value="Alexiszarate260@gmail.com" size="40"><br><br>
+
+            <label>Password:</label><br>
+            <input type="password" id="loginPassword" value="compu12345" size="40"><br><br>
+
+            <button type="submit">Iniciar Sesión</button>
+        </form>
+        <p id="loginResult"></p>
+    </div>
+
+    <hr>
+
+    <!-- PASO 2: CREAR/LISTAR PACIENTES -->
+    <div id="pacientes-section" style="display:none">
+        <h2>2. Pacientes</h2>
+
+        <h3>Crear Paciente</h3>
+        <form id="crearPacienteForm">
+            <label>Nombre:</label><br>
+            <input type="text" id="pacNombre" value="María López" size="40"><br><br>
+
+            <label>Teléfono:</label><br>
+            <input type="text" id="pacTelefono" value="+5215512345678" size="40"><br><br>
+
+            <label>Email:</label><br>
+            <input type="email" id="pacEmail" value="maria@ejemplo.com" size="40"><br><br>
+
+            <label>Objetivo:</label><br>
+            <input type="text" id="pacObjetivo" value="Bajar peso" size="40"><br><br>
+
+            <label>Peso Inicial (kg):</label><br>
+            <input type="number" id="pacPesoInicial" value="75.5" step="0.1"><br><br>
+
+            <label>Peso Meta (kg):</label><br>
+            <input type="number" id="pacPesoMeta" value="65.0" step="0.1"><br><br>
+
+            <label>Altura (m):</label><br>
+            <input type="number" id="pacAltura" value="1.65" step="0.01"><br><br>
+
+            <button type="submit">Crear Paciente</button>
+        </form>
+        <p id="crearPacResult"></p>
+
+        <hr>
+
+        <h3>Mis Pacientes</h3>
+        <button onclick="listarPacientes()">Cargar Pacientes</button>
+        <div id="listaPacientes"></div>
+    </div>
+
+    <hr>
+
+    <!-- PASO 3: PRUEBAS DE IA -->
+    <div id="ia-section" style="display:none">
+        <h2>3. 🤖 Pruebas de IA (GPT-4o-mini)</h2>
+
+        <p><strong>Paciente seleccionado:</strong> <span id="pacienteSeleccionado">Ninguno</span></p>
+        <input type="hidden" id="pacienteIdSeleccionado">
+
+        <hr>
+
+        <!-- TEST 1: Generar Mensaje -->
+        <h3>Test 1: Generar Mensaje Personalizado</h3>
+        <label>Tipo de mensaje:</label><br>
+        <select id="tipoMensaje">
+            <option value="consulta">Recordatorio de Consulta</option>
+            <option value="checkin">Check-in Semanal</option>
+            <option value="motivacional">Mensaje Motivacional</option>
+        </select><br><br>
+        <button onclick="generarMensaje()">Generar con IA</button>
+        <div id="resultMensaje" style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; min-height: 50px;"></div>
+
+        <hr>
+
+        <!-- TEST 2: Analizar Intención -->
+        <h3>Test 2: Analizar Intención de Mensaje</h3>
+        <label>Mensaje del paciente:</label><br>
+        <textarea id="mensajeAnalizar" rows="3" cols="60">Quiero agendar una cita para el martes a las 10</textarea><br><br>
+        <button onclick="analizarMensaje()">Analizar con IA</button>
+        <div id="resultAnalisis" style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; min-height: 50px;"></div>
+
+        <hr>
+
+        <!-- TEST 3: Chatbot Completo -->
+        <h3>Test 3: Chatbot Completo (Analiza + Responde)</h3>
+        <label>Mensaje del paciente:</label><br>
+        <textarea id="mensajeChatbot" rows="3" cols="60">Ya me pesé, marqué 72.5kg</textarea><br><br>
+        <button onclick="chatbotCompleto()">Enviar a Chatbot IA</button>
+        <div id="resultChatbot" style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; min-height: 50px;"></div>
+
+        <hr>
+
+        <h3>💡 Mensajes de ejemplo para probar:</h3>
+        <ul>
+            <li><button onclick="setMensaje('Ya me pesé, marqué 72.5kg')">Reporte de peso</button></li>
+            <li><button onclick="setMensaje('Quiero agendar una cita')">Agendar cita</button></li>
+            <li><button onclick="setMensaje('¿Puedo comer plátano en la noche?')">Consulta nutrición</button></li>
+            <li><button onclick="setMensaje('Me siento cansado y con hambre todo el día')">Reporte síntomas</button></li>
+            <li><button onclick="setMensaje('Gracias por la ayuda!')">Agradecimiento</button></li>
+        </ul>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let token = '';
+
+        // LOGIN
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch(`${API_URL}/api/auth/login`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email, password})
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    token = data.access_token;
+                    document.getElementById('loginResult').innerHTML = '✅ Login exitoso!';
+                    document.getElementById('login-section').style.display = 'none';
+                    document.getElementById('pacientes-section').style.display = 'block';
+                } else {
+                    // Intentar registrar
+                    const regResponse = await fetch(`${API_URL}/api/auth/register`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({email, password, nombre: 'Usuario Test'})
+                    });
+
+                    if (regResponse.ok) {
+                        document.getElementById('loginResult').innerHTML = '✅ Usuario creado! Haciendo login...';
+                        // Hacer login automático
+                        const loginResponse = await fetch(`${API_URL}/api/auth/login`, {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({email, password})
+                        });
+                        const data = await loginResponse.json();
+                        token = data.access_token;
+                        document.getElementById('login-section').style.display = 'none';
+                        document.getElementById('pacientes-section').style.display = 'block';
+                    } else {
+                        const error = await regResponse.json();
+                        document.getElementById('loginResult').innerHTML = '❌ Error: ' + JSON.stringify(error.detail);
+                    }
+                }
+            } catch (error) {
+                document.getElementById('loginResult').innerHTML = '❌ Error: ' + error.message;
+            }
+        });
+
+        // CREAR PACIENTE
+        document.getElementById('crearPacienteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const paciente = {
+                nombre: document.getElementById('pacNombre').value,
+                telefono: document.getElementById('pacTelefono').value,
+                email: document.getElementById('pacEmail').value,
+                objetivo: document.getElementById('pacObjetivo').value,
+                peso_inicial: parseFloat(document.getElementById('pacPesoInicial').value),
+                peso_meta: parseFloat(document.getElementById('pacPesoMeta').value),
+                altura: parseFloat(document.getElementById('pacAltura').value),
+                frecuencia_seguimiento: 15,
+                recordatorios_activos: true
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/api/pacientes`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(paciente)
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    document.getElementById('crearPacResult').innerHTML = `✅ Paciente creado: ${data.nombre} (ID: ${data.id})`;
+                    listarPacientes();
+                } else {
+                    document.getElementById('crearPacResult').innerHTML = '❌ Error: ' + JSON.stringify(data.detail);
+                }
+            } catch (error) {
+                document.getElementById('crearPacResult').innerHTML = '❌ Error: ' + error.message;
+            }
+        });
+
+        // LISTAR PACIENTES
+        async function listarPacientes() {
+            try {
+                const response = await fetch(`${API_URL}/api/pacientes`, {
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+
+                const pacientes = await response.json();
+                let html = '<h4>Selecciona un paciente para probar la IA:</h4><ul>';
+
+                pacientes.forEach(p => {
+                    html += `<li>
+                        <button onclick="seleccionarPaciente('${p.id}', '${p.nombre}')">
+                            Seleccionar
+                        </button>
+                        <strong>${p.nombre}</strong> - ${p.objetivo || 'Sin objetivo'}
+                        (Peso: ${p.peso_actual || 'N/A'}kg → Meta: ${p.peso_meta || 'N/A'}kg)
+                    </li>`;
+                });
+
+                html += '</ul>';
+                document.getElementById('listaPacientes').innerHTML = html;
+            } catch (error) {
+                document.getElementById('listaPacientes').innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // SELECCIONAR PACIENTE
+        function seleccionarPaciente(id, nombre) {
+            document.getElementById('pacienteIdSeleccionado').value = id;
+            document.getElementById('pacienteSeleccionado').innerHTML = `<strong>${nombre}</strong> (${id})`;
+            document.getElementById('ia-section').style.display = 'block';
+            alert(`Paciente "${nombre}" seleccionado! Ahora puedes probar la IA abajo.`);
+        }
+
+        // TEST 1: GENERAR MENSAJE
+        async function generarMensaje() {
+            const pacienteId = document.getElementById('pacienteIdSeleccionado').value;
+            if (!pacienteId) {
+                alert('Primero selecciona un paciente!');
+                return;
+            }
+
+            const tipo = document.getElementById('tipoMensaje').value;
+            document.getElementById('resultMensaje').innerHTML = '⏳ Generando mensaje con IA...';
+
+            try {
+                const response = await fetch(`${API_URL}/api/test-ia/generar-mensaje`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({paciente_id: pacienteId, tipo_mensaje: tipo})
+                });
+
+                const data = await response.json();
+                document.getElementById('resultMensaje').innerHTML = `
+                    <h4>✅ Mensaje generado por ${data.modelo_usado}:</h4>
+                    <p style="background: #f0f0f0; padding: 10px; font-size: 16px;">
+                        "${data.mensaje_generado}"
+                    </p>
+                    <p><small>Tipo: ${data.tipo} | Paciente: ${data.paciente}</small></p>
+                `;
+            } catch (error) {
+                document.getElementById('resultMensaje').innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // TEST 2: ANALIZAR MENSAJE
+        async function analizarMensaje() {
+            const pacienteId = document.getElementById('pacienteIdSeleccionado').value;
+            if (!pacienteId) {
+                alert('Primero selecciona un paciente!');
+                return;
+            }
+
+            const mensaje = document.getElementById('mensajeAnalizar').value;
+            document.getElementById('resultAnalisis').innerHTML = '⏳ Analizando mensaje con IA...';
+
+            try {
+                const response = await fetch(`${API_URL}/api/test-ia/analizar-mensaje`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({paciente_id: pacienteId, mensaje})
+                });
+
+                const data = await response.json();
+                document.getElementById('resultAnalisis').innerHTML = `
+                    <h4>✅ Análisis por ${data.modelo_usado}:</h4>
+                    <p><strong>Mensaje original:</strong> "${data.mensaje_original}"</p>
+                    <p><strong>Intención detectada:</strong> ${data.analisis.intencion}</p>
+                    <p><strong>Confianza:</strong> ${(data.analisis.confianza * 100).toFixed(0)}%</p>
+                    <p><strong>Entidades extraídas:</strong></p>
+                    <pre>${JSON.stringify(data.analisis.entidades, null, 2)}</pre>
+                    <p><strong>Requiere atención humana:</strong> ${data.analisis.requiere_atencion_humana ? 'Sí' : 'No'}</p>
+                    <p><strong>Razón:</strong> ${data.analisis.razon}</p>
+                `;
+            } catch (error) {
+                document.getElementById('resultAnalisis').innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // TEST 3: CHATBOT COMPLETO
+        async function chatbotCompleto() {
+            const pacienteId = document.getElementById('pacienteIdSeleccionado').value;
+            if (!pacienteId) {
+                alert('Primero selecciona un paciente!');
+                return;
+            }
+
+            const mensaje = document.getElementById('mensajeChatbot').value;
+            document.getElementById('resultChatbot').innerHTML = '⏳ Procesando con chatbot IA...';
+
+            try {
+                const response = await fetch(`${API_URL}/api/test-ia/respuesta-chatbot`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({paciente_id: pacienteId, mensaje})
+                });
+
+                const data = await response.json();
+                document.getElementById('resultChatbot').innerHTML = `
+                    <h4>✅ Respuesta del Chatbot (${data.modelo_usado}):</h4>
+                    <p style="background: #e3f2fd; padding: 10px;">
+                        <strong>Paciente dice:</strong> "${data.mensaje_paciente}"
+                    </p>
+                    <p style="background: #c8e6c9; padding: 10px; font-size: 16px;">
+                        <strong>Bot responde:</strong> "${data.respuesta_bot}"
+                    </p>
+                    <hr>
+                    <p><strong>Intención:</strong> ${data.intencion_detectada} (${(data.confianza * 100).toFixed(0)}% confianza)</p>
+                    <p><strong>Datos extraídos:</strong></p>
+                    <pre>${JSON.stringify(data.entidades_extraidas, null, 2)}</pre>
+                    <p><strong>Requiere atención:</strong> ${data.requiere_atencion ? 'Sí ⚠️' : 'No ✅'}</p>
+                `;
+            } catch (error) {
+                document.getElementById('resultChatbot').innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // HELPER: Setear mensaje de ejemplo
+        function setMensaje(texto) {
+            document.getElementById('mensajeChatbot').value = texto;
+            document.getElementById('mensajeAnalizar').value = texto;
+        }
+    </script>
+</body>
+</html>

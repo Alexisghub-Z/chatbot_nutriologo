@@ -1,0 +1,69 @@
+# Archivos sensibles - NUNCA subir a GitHub
+.env
+*.pem
+*.key
+credentials.json
+token.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+venv/
+env/
+ENV/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Docker volumes
+postgres_data/
+redis_data/
+
+# Node (para el frontend cuando lo hagas)
+node_modules/
+.next/
+out/
+dist/
+.cache/
+
+# Logs
+*.log
+logs/
+
+# Testing
+.coverage
+.pytest_cache/
+htmlcov/
+
+# Temporal
+tmp/
+temp/
+*.tmp
+
+# Sistema operativo
+Thumbs.db
+.DS_Store
