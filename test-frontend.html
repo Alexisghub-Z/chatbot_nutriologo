@@ -110,10 +110,29 @@
         <ul>
             <li><button onclick="setMensaje('Ya me pesé, marqué 72.5kg')">Reporte de peso</button></li>
             <li><button onclick="setMensaje('Quiero agendar una cita')">Agendar cita</button></li>
+            <li><button onclick="setMensaje('Quiero agendar una cita para el domingo')">Cita fin de semana (inválido)</button></li>
+            <li><button onclick="setMensaje('Quiero hablar con la persona a cargo')">Solicitar humano</button></li>
             <li><button onclick="setMensaje('¿Puedo comer plátano en la noche?')">Consulta nutrición</button></li>
             <li><button onclick="setMensaje('Me siento cansado y con hambre todo el día')">Reporte síntomas</button></li>
             <li><button onclick="setMensaje('Gracias por la ayuda!')">Agradecimiento</button></li>
         </ul>
+    </div>
+
+    <hr>
+
+    <!-- PASO 4: GOOGLE CALENDAR -->
+    <div id="calendar-section" style="display:none">
+        <h2>4. 📅 Google Calendar</h2>
+
+        <h3>Conectar Google Calendar</h3>
+        <button onclick="conectarGoogleCalendar()">Conectar mi Google Calendar</button>
+        <div id="resultConexion" style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; min-height: 50px;"></div>
+
+        <hr>
+
+        <h3>Ver Disponibilidad de la Semana</h3>
+        <button onclick="verDisponibilidad()">Ver Horarios Disponibles (Próximos 7 días)</button>
+        <div id="resultDisponibilidad" style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; min-height: 50px; max-height: 400px; overflow-y: auto;"></div>
     </div>
 
     <script>
@@ -239,7 +258,8 @@
             document.getElementById('pacienteIdSeleccionado').value = id;
             document.getElementById('pacienteSeleccionado').innerHTML = `<strong>${nombre}</strong> (${id})`;
             document.getElementById('ia-section').style.display = 'block';
-            alert(`Paciente "${nombre}" seleccionado! Ahora puedes probar la IA abajo.`);
+            document.getElementById('calendar-section').style.display = 'block';
+            alert(`Paciente "${nombre}" seleccionado! Ahora puedes probar la IA y Google Calendar abajo.`);
         }
 
         // TEST 1: GENERAR MENSAJE
@@ -358,6 +378,88 @@
         function setMensaje(texto) {
             document.getElementById('mensajeChatbot').value = texto;
             document.getElementById('mensajeAnalizar').value = texto;
+        }
+
+        // GOOGLE CALENDAR: Conectar
+        async function conectarGoogleCalendar() {
+            if (!token) {
+                alert('Primero debes hacer login!');
+                return;
+            }
+
+            document.getElementById('resultConexion').innerHTML = '⏳ Obteniendo URL de autorización...';
+
+            try {
+                const response = await fetch(`${API_URL}/api/google/login`, {
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+
+                const data = await response.json();
+
+                if (data.authorization_url) {
+                    document.getElementById('resultConexion').innerHTML = `
+                        <h4>✅ URL de autorización generada</h4>
+                        <p><strong>IMPORTANTE:</strong> Abre esta URL en tu navegador para autorizar acceso a tu Google Calendar:</p>
+                        <p><a href="${data.authorization_url}" target="_blank" style="word-break: break-all; color: blue;">
+                            ${data.authorization_url}
+                        </a></p>
+                        <p><button onclick="window.open('${data.authorization_url}', '_blank')">Abrir en nueva pestaña</button></p>
+                        <p style="color: #666; font-size: 12px;">Después de autorizar, Google te redirigirá y verás tus credenciales.</p>
+                    `;
+                } else {
+                    document.getElementById('resultConexion').innerHTML = '❌ Error: ' + JSON.stringify(data);
+                }
+            } catch (error) {
+                document.getElementById('resultConexion').innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // GOOGLE CALENDAR: Ver disponibilidad
+        async function verDisponibilidad() {
+            if (!token) {
+                alert('Primero debes hacer login!');
+                return;
+            }
+
+            document.getElementById('resultDisponibilidad').innerHTML = '⏳ Consultando disponibilidad...';
+
+            try {
+                const response = await fetch(`${API_URL}/api/calendar/test-disponibilidad-semana`, {
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+
+                const data = await response.json();
+
+                let html = `
+                    <h4>📅 Disponibilidad: ${data.periodo}</h4>
+                    <p><strong>Total slots:</strong> ${data.total_slots} |
+                       <strong>Disponibles:</strong> ${data.disponibles}</p>
+                    <p style="color: #666; font-size: 12px;">${data.nota}</p>
+                    <hr>
+                `;
+
+                // Mostrar por día
+                for (const [fecha, horarios] of Object.entries(data.por_dia)) {
+                    const disponibles = horarios.filter(h => h.disponible);
+                    html += `
+                        <div style="margin-bottom: 15px; padding: 10px; background: #f5f5f5;">
+                            <h5>${fecha} (${disponibles.length}/${horarios.length} disponibles)</h5>
+                            <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                    `;
+
+                    horarios.forEach(h => {
+                        const color = h.disponible ? '#4caf50' : '#f44336';
+                        const emoji = h.disponible ? '✅' : '❌';
+                        html += `<span style="padding: 5px; background: ${color}; color: white; border-radius: 3px; font-size: 11px;">${emoji} ${h.hora}</span>`;
+                    });
+
+                    html += '</div></div>';
+                }
+
+                document.getElementById('resultDisponibilidad').innerHTML = html;
+            } catch (error) {
+                document.getElementById('resultDisponibilidad').innerHTML = '❌ Error: ' + error.message;
+            }
         }
     </script>
 </body>
