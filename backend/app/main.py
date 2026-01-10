@@ -11,7 +11,7 @@ logger.remove()
 logger.add(
     sys.stdout,
     format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan> - <level>{message}</level>",
-    level="DEBUG" if settings.DEBUG else "INFO"
+    level="DEBUG"  # Forzar DEBUG para ver logs detallados
 )
 
 # Crear aplicación FastAPI

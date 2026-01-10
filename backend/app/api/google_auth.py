@@ -78,7 +78,7 @@ async def google_callback(
 ):
     """
     Callback de Google después de la autorización
-    Guarda las credenciales del usuario
+    Guarda las credenciales del usuario en la base de datos
     """
     try:
         flow = get_google_flow()
@@ -99,17 +99,28 @@ async def google_callback(
             'scopes': credentials.scopes
         }
 
-        logger.info(f"Credenciales de Google Calendar obtenidas exitosamente")
+        # Por ahora, guardamos en el primer usuario (nutriólogo)
+        # En producción, usarías el state para identificar al usuario correcto
+        usuario = db.query(Usuario).first()
 
-        # NOTA: Aquí deberías guardar las credenciales en la base de datos
-        # Por ahora las retorno para que las guardes manualmente
-        # En producción, las guardarías encriptadas en la tabla usuarios
+        if usuario:
+            usuario.google_calendar_credentials = creds_dict
+            db.commit()
+            logger.info(f"Credenciales de Google Calendar guardadas para usuario {usuario.id}")
 
-        return {
-            "message": "¡Autorización exitosa!",
-            "credentials": creds_dict,
-            "next_steps": "Guarda estas credenciales de forma segura. Se usarán para acceder a tu Google Calendar."
-        }
+            return {
+                "message": "Google Calendar conectado exitosamente!",
+                "user": usuario.email,
+                "scopes": creds_dict['scopes'],
+                "next_steps": "Ahora puedes usar los endpoints de calendario para ver disponibilidad y crear eventos."
+            }
+        else:
+            logger.warning("No se encontró usuario para guardar credenciales")
+            return {
+                "message": "Autorización exitosa pero no hay usuario para guardar",
+                "credentials": creds_dict,
+                "action_required": "Primero crea un usuario haciendo login"
+            }
 
     except Exception as e:
         logger.error(f"Error en callback de Google: {e}")
@@ -118,18 +129,27 @@ async def google_callback(
 
 @router.get("/status")
 async def google_calendar_status(
-    current_user: Usuario = Depends(get_current_user)
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
 ):
     """
     Verifica si el usuario tiene Google Calendar conectado
     """
-    # Aquí verificarías si el usuario tiene credenciales guardadas
-    # Por ahora retorno un placeholder
+    # Refrescar el usuario desde la BD para obtener credenciales actualizadas
+    usuario = db.query(Usuario).filter(Usuario.id == current_user.id).first()
 
-    return {
-        "connected": False,
-        "message": "Google Calendar no está conectado. Usa /api/google/login para conectar."
-    }
+    if usuario and usuario.google_calendar_credentials:
+        return {
+            "connected": True,
+            "user": usuario.email,
+            "scopes": usuario.google_calendar_credentials.get('scopes', []),
+            "message": "Google Calendar conectado correctamente"
+        }
+    else:
+        return {
+            "connected": False,
+            "message": "Google Calendar no está conectado. Usa /api/google/login para conectar."
+        }
 
 
 @router.post("/disconnect")

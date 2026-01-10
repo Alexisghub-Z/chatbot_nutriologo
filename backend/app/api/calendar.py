@@ -62,14 +62,15 @@ async def obtener_disponibilidad(
     db: Session = Depends(get_db)
 ):
     """
-    Obtiene horarios disponibles considerando eventos existentes
+    Obtiene horarios disponibles considerando eventos existentes en Google Calendar
     """
     try:
-        # TODO: Cargar credenciales desde la BD
-        # credentials_dict = current_user.google_credentials
+        # Refrescar usuario para obtener credenciales
+        usuario = db.query(Usuario).filter(Usuario.id == current_user.id).first()
 
-        # Por ahora usar el servicio sin credenciales (retorna horarios default)
-        calendar_service = GoogleCalendarService()
+        # Crear servicio con o sin credenciales
+        credentials_dict = usuario.google_calendar_credentials if usuario else None
+        calendar_service = GoogleCalendarService(credentials_dict)
 
         horarios = await calendar_service.obtener_horarios_disponibles(
             fecha_inicio=request.fecha_inicio,
@@ -78,13 +79,17 @@ async def obtener_disponibilidad(
         )
 
         disponibles = [h for h in horarios if h['disponible']]
+        ocupados = [h for h in horarios if not h['disponible']]
+
+        calendar_connected = bool(credentials_dict)
 
         return {
             "total_slots": len(horarios),
             "disponibles": len(disponibles),
-            "ocupados": len(horarios) - len(disponibles),
-            "horarios": horarios[:20],  # Limitar a 20 para no saturar
-            "nota": "Estos son horarios por defecto. Conecta Google Calendar para ver disponibilidad real."
+            "ocupados": len(ocupados),
+            "horarios": horarios[:50],  # Mostrar hasta 50 slots
+            "calendar_connected": calendar_connected,
+            "nota": "Disponibilidad real de Google Calendar" if calendar_connected else "Horarios por defecto. Conecta Google Calendar para ver ocupados reales."
         }
 
     except Exception as e:
@@ -148,17 +153,22 @@ async def crear_evento(
 
 @router.get("/test-disponibilidad-semana")
 async def test_disponibilidad_semana(
-    current_user: Usuario = Depends(get_current_user)
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
 ):
     """
-    Endpoint de prueba para ver disponibilidad de la próxima semana
+    Endpoint de prueba para ver disponibilidad de la próxima semana con Google Calendar
     """
     try:
         tz = get_timezone()
         hoy = datetime.now(tz)
         fin_semana = hoy + timedelta(days=7)
 
-        calendar_service = GoogleCalendarService()
+        # Cargar credenciales del usuario
+        usuario = db.query(Usuario).filter(Usuario.id == current_user.id).first()
+        credentials_dict = usuario.google_calendar_credentials if usuario else None
+
+        calendar_service = GoogleCalendarService(credentials_dict)
 
         horarios = await calendar_service.obtener_horarios_disponibles(
             fecha_inicio=hoy,
@@ -179,12 +189,16 @@ async def test_disponibilidad_semana(
                 'disponible': horario['disponible']
             })
 
+        calendar_connected = bool(credentials_dict)
+
         return {
             "periodo": f"{hoy.date()} a {fin_semana.date()}",
             "total_slots": len(horarios),
             "disponibles": len([h for h in horarios if h['disponible']]),
+            "ocupados": len([h for h in horarios if not h['disponible']]),
             "por_dia": por_dia,
-            "nota": "Horarios por defecto (9am-8pm, lun-vie). Conecta Google Calendar para ver ocupados reales."
+            "calendar_connected": calendar_connected,
+            "nota": "Disponibilidad REAL de tu Google Calendar" if calendar_connected else "Horarios por defecto (9am-8pm, lun-vie). Conecta Google Calendar para ver ocupados reales."
         }
 
     except Exception as e:

@@ -25,11 +25,19 @@ class GoogleCalendarService:
         """
         self.credentials = None
         if credentials_dict:
-            self.credentials = Credentials.from_authorized_user_info(credentials_dict)
+            try:
+                self.credentials = Credentials.from_authorized_user_info(credentials_dict)
+                logger.info("Credenciales de Google Calendar cargadas exitosamente")
+            except Exception as e:
+                logger.error(f"Error al cargar credenciales de Google: {e}")
 
         self.service = None
         if self.credentials:
-            self.service = build('calendar', 'v3', credentials=self.credentials)
+            try:
+                self.service = build('calendar', 'v3', credentials=self.credentials)
+                logger.info("Servicio de Google Calendar inicializado correctamente")
+            except Exception as e:
+                logger.error(f"Error al inicializar servicio de Google Calendar: {e}")
 
     async def crear_evento(
         self,
@@ -149,6 +157,8 @@ class GoogleCalendarService:
             if fecha_fin.tzinfo is None:
                 fecha_fin = tz.localize(fecha_fin)
 
+            logger.info(f"Consultando eventos de Google Calendar desde {fecha_inicio.isoformat()} hasta {fecha_fin.isoformat()}")
+
             # Obtener eventos existentes
             events_result = self.service.events().list(
                 calendarId='primary',
@@ -159,6 +169,14 @@ class GoogleCalendarService:
             ).execute()
 
             eventos = events_result.get('items', [])
+            logger.info(f"Se encontraron {len(eventos)} eventos en Google Calendar")
+
+            # Log de eventos para debug
+            for evento in eventos:
+                inicio = evento['start'].get('dateTime', evento['start'].get('date'))
+                fin = evento['end'].get('dateTime', evento['end'].get('date'))
+                titulo = evento.get('summary', 'Sin título')
+                logger.info(f"  Evento: {titulo} | {inicio} → {fin}")
 
             # Generar slots de tiempo disponibles
             horarios_disponibles = []
@@ -166,13 +184,17 @@ class GoogleCalendarService:
             end_date = fecha_fin.date()
 
             while current_date <= end_date:
+                logger.debug(f"Procesando fecha: {current_date} (día de semana: {current_date.weekday()})")
+
                 # Saltar fines de semana
                 if current_date.weekday() >= 5:  # Sábado=5, Domingo=6
+                    logger.debug(f"  Saltando {current_date} (fin de semana)")
                     current_date += timedelta(days=1)
                     continue
 
                 # Generar slots para este día
                 hora_actual = hora_inicio_laboral
+                logger.debug(f"  Generando slots para {current_date} desde hora {hora_actual}")
 
                 while hora_actual < hora_fin_laboral:
                     slot_inicio = tz.localize(
@@ -183,17 +205,32 @@ class GoogleCalendarService:
                     # Verificar si el slot está ocupado
                     disponible = True
                     for evento in eventos:
-                        evento_inicio = datetime.fromisoformat(evento['start'].get('dateTime', evento['start'].get('date')))
-                        evento_fin = datetime.fromisoformat(evento['end'].get('dateTime', evento['end'].get('date')))
+                        evento_inicio_raw = evento['start'].get('dateTime', evento['start'].get('date'))
+                        evento_fin_raw = evento['end'].get('dateTime', evento['end'].get('date'))
+
+                        evento_inicio = datetime.fromisoformat(evento_inicio_raw)
+                        evento_fin = datetime.fromisoformat(evento_fin_raw)
+
+                        # Debug: Log comparación
+                        if current_date == evento_inicio.date():
+                            logger.debug(f"Comparando slot {slot_inicio.strftime('%H:%M')}-{slot_fin.strftime('%H:%M')} con evento {evento_inicio.strftime('%H:%M')}-{evento_fin.strftime('%H:%M')}")
+                            logger.debug(f"  slot_fin <= evento_inicio? {slot_fin} <= {evento_inicio} = {slot_fin <= evento_inicio}")
+                            logger.debug(f"  slot_inicio >= evento_fin? {slot_inicio} >= {evento_fin} = {slot_inicio >= evento_fin}")
 
                         # Verificar solapamiento
                         if not (slot_fin <= evento_inicio or slot_inicio >= evento_fin):
                             disponible = False
+                            logger.info(f"Slot {slot_inicio.strftime('%Y-%m-%d %H:%M')} OCUPADO por evento: {evento.get('summary', 'Sin título')} ({evento_inicio.strftime('%H:%M')}-{evento_fin.strftime('%H:%M')})")
                             break
+
+                    # Formatear hora correctamente (manejar .5 para :30)
+                    hora_entera = int(hora_actual)
+                    minutos = int((hora_actual - hora_entera) * 60)
+                    hora_formateada = f"{hora_entera:02d}:{minutos:02d}"
 
                     horarios_disponibles.append({
                         'fecha': current_date.isoformat(),
-                        'hora': f"{hora_actual:02d}:00",
+                        'hora': hora_formateada,
                         'datetime': slot_inicio.isoformat(),
                         'disponible': disponible,
                         'razon': None if disponible else 'ocupado'
