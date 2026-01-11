@@ -56,6 +56,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://nutricion_user:secure_password@db:5432/nutricion_db
       - REDIS_URL=redis://redis:6379
+      - TZ=America/Mexico_City
     networks:
       - nutricion_network
     restart: unless-stopped
@@ -65,7 +66,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: nutricion_scheduler
-    command: python -m app.scheduler.scheduler
+    command: python -m app.scheduler.main
     volumes:
       - ./backend:/app
     depends_on:
@@ -78,6 +79,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://nutricion_user:secure_password@db:5432/nutricion_db
       - REDIS_URL=redis://redis:6379
+      - TZ=America/Mexico_City
     networks:
       - nutricion_network
     restart: unless-stopped
@@ -102,8 +104,8 @@ services:
     image: nginx:alpine
     container_name: nutricion_nginx
     ports:
-      - "80:80"
-      - "443:443"
+      - "9000:80"
+      - "9443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/ssl:/etc/nginx/ssl:ro

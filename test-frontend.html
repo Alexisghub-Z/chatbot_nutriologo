@@ -120,9 +120,47 @@
 
     <hr>
 
-    <!-- PASO 4: GOOGLE CALENDAR -->
+    <!-- PASO 4: CHATBOT CON ACCIONES REALES -->
+    <div id="chatbot-acciones-section" style="display:none">
+        <h2>4. 🤖 Chatbot con Acciones Reales</h2>
+
+        <p><strong>Paciente:</strong> <span id="pacienteChatbotNombre">Ninguno</span></p>
+
+        <h3>Conversación con el Paciente</h3>
+        <p style="color: #666; font-size: 14px;">Este chatbot puede ejecutar acciones reales: agendar/cancelar citas, registrar peso, consultar disponibilidad, etc.</p>
+
+        <div id="historialChat" style="border: 1px solid #ccc; padding: 15px; margin: 10px 0; min-height: 300px; max-height: 400px; overflow-y: auto; background: #f9f9f9;"></div>
+
+        <div style="margin-top: 10px;">
+            <textarea id="mensajeNuevo" rows="2" cols="80" placeholder="Escribe un mensaje del paciente..."></textarea><br><br>
+            <button onclick="enviarMensajeChatbot()" style="padding: 10px 20px; font-size: 16px;">📤 Enviar Mensaje</button>
+            <button onclick="limpiarChat()" style="padding: 10px 20px;">🗑️ Limpiar Chat</button>
+        </div>
+
+        <hr>
+
+        <h3>💡 Pruebas rápidas:</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <button onclick="enviarMensajeRapido('Quiero agendar una cita para el lunes a las 10am')">Agendar lunes 10am</button>
+            <button onclick="enviarMensajeRapido('Quiero agendar para el domingo a las 3pm')">Agendar domingo (inválido)</button>
+            <button onclick="enviarMensajeRapido('Qué horarios tienes disponibles esta semana?')">Consultar disponibilidad</button>
+            <button onclick="enviarMensajeRapido('Quiero cancelar mi cita')">Cancelar cita</button>
+            <button onclick="enviarMensajeRapido('Ya me pesé, marqué 70kg')">Reportar peso</button>
+            <button onclick="enviarMensajeRapido('Quiero hablar con el nutriólogo')">Solicitar humano</button>
+        </div>
+
+        <hr>
+
+        <h3>📋 Ver Historial de Conversaciones</h3>
+        <button onclick="verHistorialCompleto()">Cargar Historial Completo</button>
+        <div id="historialCompleto" style="border: 1px solid #ccc; padding: 10px; margin-top: 10px; max-height: 300px; overflow-y: auto;"></div>
+    </div>
+
+    <hr>
+
+    <!-- PASO 5: GOOGLE CALENDAR -->
     <div id="calendar-section" style="display:none">
-        <h2>4. 📅 Google Calendar</h2>
+        <h2>5. 📅 Google Calendar</h2>
 
         <h3>Conectar Google Calendar</h3>
         <button onclick="conectarGoogleCalendar()">Conectar mi Google Calendar</button>
@@ -257,9 +295,12 @@
         function seleccionarPaciente(id, nombre) {
             document.getElementById('pacienteIdSeleccionado').value = id;
             document.getElementById('pacienteSeleccionado').innerHTML = `<strong>${nombre}</strong> (${id})`;
+            document.getElementById('pacienteChatbotNombre').innerHTML = `<strong>${nombre}</strong>`;
             document.getElementById('ia-section').style.display = 'block';
+            document.getElementById('chatbot-acciones-section').style.display = 'block';
             document.getElementById('calendar-section').style.display = 'block';
-            alert(`Paciente "${nombre}" seleccionado! Ahora puedes probar la IA y Google Calendar abajo.`);
+            limpiarChat();
+            alert(`Paciente "${nombre}" seleccionado! Ahora puedes probar el chatbot, IA y Google Calendar abajo.`);
         }
 
         // TEST 1: GENERAR MENSAJE
@@ -461,6 +502,142 @@
                 document.getElementById('resultDisponibilidad').innerHTML = '❌ Error: ' + error.message;
             }
         }
+
+        // CHATBOT CON ACCIONES REALES
+        let mensajesChat = [];
+
+        function limpiarChat() {
+            mensajesChat = [];
+            document.getElementById('historialChat').innerHTML = '<p style="color: #999;">Inicia una conversación...</p>';
+        }
+
+        function agregarMensajeAlChat(mensaje, esDelPaciente, metadata = {}) {
+            const timestamp = new Date().toLocaleTimeString();
+            mensajesChat.push({mensaje, esDelPaciente, timestamp, metadata});
+
+            const chatDiv = document.getElementById('historialChat');
+            const bgColor = esDelPaciente ? '#e3f2fd' : '#c8e6c9';
+            const label = esDelPaciente ? '👤 Paciente' : '🤖 Bot';
+
+            let metadataHtml = '';
+            if (metadata.intencion) {
+                metadataHtml = `<div style="font-size: 11px; color: #666; margin-top: 5px;">
+                    Intención: ${metadata.intencion} | Acción: ${metadata.accion || 'ninguna'}
+                </div>`;
+            }
+
+            chatDiv.innerHTML += `
+                <div style="margin-bottom: 10px; padding: 10px; background: ${bgColor}; border-left: 3px solid ${esDelPaciente ? '#2196f3' : '#4caf50'};">
+                    <strong>${label}</strong> <span style="color: #999; font-size: 11px;">${timestamp}</span>
+                    <p style="margin: 5px 0;">${mensaje}</p>
+                    ${metadataHtml}
+                </div>
+            `;
+
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+
+        async function enviarMensajeChatbot() {
+            const pacienteId = document.getElementById('pacienteIdSeleccionado').value;
+            if (!pacienteId) {
+                alert('Primero selecciona un paciente!');
+                return;
+            }
+
+            const mensaje = document.getElementById('mensajeNuevo').value.trim();
+            if (!mensaje) {
+                alert('Escribe un mensaje primero!');
+                return;
+            }
+
+            // Agregar mensaje del paciente al chat
+            agregarMensajeAlChat(mensaje, true);
+            document.getElementById('mensajeNuevo').value = '';
+
+            try {
+                const response = await fetch(`${API_URL}/api/chatbot/simular-conversacion`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        paciente_id: pacienteId,
+                        mensaje: mensaje
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Agregar respuesta del bot
+                    agregarMensajeAlChat(data.respuesta_bot, false, {
+                        intencion: data.intencion_detectada,
+                        accion: data.accion_ejecutada
+                    });
+                } else {
+                    agregarMensajeAlChat('Error al procesar mensaje', false);
+                }
+            } catch (error) {
+                agregarMensajeAlChat('Error: ' + error.message, false);
+            }
+        }
+
+        function enviarMensajeRapido(mensaje) {
+            document.getElementById('mensajeNuevo').value = mensaje;
+            enviarMensajeChatbot();
+        }
+
+        async function verHistorialCompleto() {
+            const pacienteId = document.getElementById('pacienteIdSeleccionado').value;
+            if (!pacienteId) {
+                alert('Primero selecciona un paciente!');
+                return;
+            }
+
+            document.getElementById('historialCompleto').innerHTML = '⏳ Cargando historial...';
+
+            try {
+                const response = await fetch(`${API_URL}/api/chatbot/conversaciones/${pacienteId}?limit=50`, {
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+
+                const data = await response.json();
+
+                let html = `<h4>📋 Historial completo (${data.total} mensajes)</h4>`;
+
+                data.conversaciones.reverse().forEach(c => {
+                    const bgColor = c.es_del_paciente ? '#e3f2fd' : '#c8e6c9';
+                    const label = c.es_del_paciente ? '👤' : '🤖';
+                    const fecha = new Date(c.created_at).toLocaleString();
+
+                    html += `
+                        <div style="margin-bottom: 10px; padding: 8px; background: ${bgColor}; font-size: 13px;">
+                            <strong>${label}</strong> <span style="color: #999; font-size: 11px;">${fecha}</span>
+                            <p style="margin: 3px 0;">${c.mensaje}</p>
+                            ${c.intencion ? `<span style="font-size: 10px; color: #666;">Intención: ${c.intencion}</span>` : ''}
+                        </div>
+                    `;
+                });
+
+                document.getElementById('historialCompleto').innerHTML = html;
+            } catch (error) {
+                document.getElementById('historialCompleto').innerHTML = '❌ Error: ' + error.message;
+            }
+        }
+
+        // Permitir enviar con Enter
+        document.addEventListener('DOMContentLoaded', () => {
+            const textarea = document.getElementById('mensajeNuevo');
+            if (textarea) {
+                textarea.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        enviarMensajeChatbot();
+                    }
+                });
+            }
+        });
     </script>
 </body>
 </html>

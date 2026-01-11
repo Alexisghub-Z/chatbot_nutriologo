@@ -13,8 +13,8 @@ class IAService:
     """
 
     def __init__(self):
-        self.client = OpenAI(api_key=settings.ANTHROPIC_API_KEY)
-        self.model = "gpt-4o-mini"
+        self.client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.model = settings.OPENAI_MODEL
 
     async def generar_mensaje_recordatorio(
         self,
@@ -58,75 +58,167 @@ class IAService:
         mensaje_recibido: str,
         historial_conversacion: Optional[List[Dict]] = None
     ) -> Dict[str, Any]:
-        """Analiza el mensaje del paciente y determina la intencion"""
+        """Analiza el mensaje del paciente y determina la intencion con análisis avanzado"""
 
-        from datetime import datetime
+        from datetime import datetime, timedelta
         import pytz
         tz = pytz.timezone(settings.TIMEZONE)
         hoy = datetime.now(tz)
 
-        prompt = f"""Eres un asistente de análisis de intenciones para un consultorio de nutrición. Analiza el siguiente mensaje con MUCHA ATENCIÓN.
+        # Calcular fechas de referencia
+        manana = hoy + timedelta(days=1)
+        dias_semana_es = ['lunes', 'martes', 'miércoles', 'miercoles', 'jueves', 'viernes', 'sábado', 'sabado', 'domingo']
+        dias_semana_en = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-FECHA Y HORA ACTUAL: {hoy.strftime('%Y-%m-%d %H:%M')} ({hoy.strftime('%A')})
-DÍAS LABORALES: Lunes a Viernes
-HORARIO DE ATENCIÓN: 9:00 AM - 8:00 PM
+        # Construir historial para contexto
+        historial_texto = ""
+        if historial_conversacion and len(historial_conversacion) > 1:
+            ultimos_3 = historial_conversacion[-6:]  # Últimos 3 intercambios
+            historial_texto = "\n\nCONTEXTO DE CONVERSACIÓN RECIENTE:\n"
+            for msg in ultimos_3:
+                quien = "Paciente" if msg.get("es_del_paciente") else "Bot"
+                historial_texto += f"{quien}: {msg.get('mensaje', '')}\n"
 
-Mensaje del paciente: "{mensaje_recibido}"
+        prompt = f"""Eres un asistente de análisis avanzado de intenciones para un consultorio de nutrición en México. Tu tarea es analizar mensajes de pacientes con ALTA PRECISIÓN y CONTEXTO.
 
-Contexto del paciente:
-- Nombre: {paciente.nombre}
-- Objetivo: {paciente.objetivo or 'No especificado'}
-- Peso actual: {paciente.peso_actual or 'No registrado'}kg
-- Peso meta: {paciente.peso_meta or 'No especificado'}kg
+═══════════════════════════════════════════════════════════════════
+INFORMACIÓN TEMPORAL (CRÍTICA PARA VALIDACIÓN DE FECHAS)
+═══════════════════════════════════════════════════════════════════
+📅 FECHA Y HORA ACTUAL: {hoy.strftime('%Y-%m-%d %H:%M')}
+📆 DÍA DE LA SEMANA: {hoy.strftime('%A')} ({dias_semana_es[hoy.weekday()]})
+🕐 HORA ACTUAL: {hoy.strftime('%H:%M')}
 
-INSTRUCCIONES IMPORTANTES:
+⏰ HORARIO DE ATENCIÓN: Lunes a Viernes, 9:00 AM - 8:00 PM
+🚫 NO LABORALES: Sábados y Domingos
 
-1. INTENCIONES POSIBLES:
-   - "solicitud_humano": Si pide hablar con una persona, doctor, nutriólogo, "alguien real", se queja del bot, etc.
-   - "agendar_cita": Quiere agendar/programar una cita
-   - "reagendar_cita": Quiere cambiar una cita existente
-   - "cancelar_cita": Quiere cancelar una cita
-   - "reporte_progreso": Reporta peso, medidas, avances, cómo se siente
-   - "consulta_nutricion": Pregunta sobre alimentos, dietas, nutrición
-   - "problema_seguimiento": Reporta dificultades, tentaciones, antojos
-   - "consulta_disponibilidad": Pregunta qué días u horas hay disponibles
-   - "agradecimiento": Solo agradece
-   - "saludo": Solo saluda
+FECHAS DE REFERENCIA:
+- Hoy: {hoy.strftime('%Y-%m-%d')} ({dias_semana_es[hoy.weekday()]})
+- Mañana: {manana.strftime('%Y-%m-%d')} ({dias_semana_es[manana.weekday()]})
+
+═══════════════════════════════════════════════════════════════════
+MENSAJE A ANALIZAR
+═══════════════════════════════════════════════════════════════════
+"{mensaje_recibido}"
+
+═══════════════════════════════════════════════════════════════════
+CONTEXTO DEL PACIENTE
+═══════════════════════════════════════════════════════════════════
+👤 Nombre: {paciente.nombre}
+🎯 Objetivo: {paciente.objetivo or 'No especificado'}
+⚖️  Peso actual: {paciente.peso_actual or 'No registrado'}kg
+🎯 Meta de peso: {paciente.peso_meta or 'No especificado'}kg
+📊 IMC: {f"{paciente.peso_actual / ((paciente.altura/100)**2):.1f}" if paciente.peso_actual and paciente.altura else 'No calculado'}
+{historial_texto}
+
+═══════════════════════════════════════════════════════════════════
+INSTRUCCIONES DE ANÁLISIS
+═══════════════════════════════════════════════════════════════════
+
+1️⃣ INTENCIONES POSIBLES (elige la MÁS ESPECÍFICA):
+
+   🔴 URGENTES/ESPECIALES:
+   - "solicitud_humano": Pide hablar con humano, doctor, nutriólogo. Se queja del bot. Dice "quiero hablar con alguien", "necesito una persona", etc.
+   - "cancelar_cita": Quiere cancelar una cita. Usa palabras: "cancelar", "no puedo ir", "tengo que suspender", etc.
+   - "problema_seguimiento": Reporta dificultades serias: antojos incontrolables, rompió dieta, se siente mal, frustración, tentaciones
+
+   🟡 ACCIONES DE CITAS:
+   - "agendar_cita": Quiere agendar/hacer/programar una cita NUEVA. Pregunta "cuándo hay citas", "puedo agendar", "quiero una consulta"
+   - "reagendar_cita": Quiere MOVER/CAMBIAR una cita existente. Dice "cambiar mi cita", "mover", "reagendar"
+   - "consulta_disponibilidad": SOLO pregunta disponibilidad SIN intención clara de agendar. "¿Qué días hay?", "¿Cuándo tienes tiempo?"
+
+   🟢 SEGUIMIENTO Y PROGRESO:
+   - "reporte_progreso": Reporta peso, medidas, avances. "Peso 75kg", "bajé 2kg", "me siento mejor"
+   - "consulta_nutricion": Pregunta sobre alimentos, dietas, qué comer. "¿Puedo comer X?", "es bueno el Y?"
+
+   ⚪ CONVERSACIONALES:
+   - "saludo": Solo saluda. "Hola", "Buenos días", "Qué tal"
+   - "agradecimiento": Solo agradece. "Gracias", "Muchas gracias"
    - "otro": No encaja en ninguna categoría
 
-2. DETECCIÓN DE FECHAS:
-   - Si menciona un día de la semana (lunes, martes, etc.), calcula la fecha YYYY-MM-DD
-   - Si menciona "mañana", "pasado mañana", calcula la fecha
-   - Si menciona "domingo" o "sábado", marca como fecha_invalida: true (NO son días laborales)
-   - Si menciona fecha pasada, marca como fecha_invalida: true
+2️⃣ DETECCIÓN Y VALIDACIÓN DE FECHAS (MUY IMPORTANTE):
 
-3. REQUIERE ATENCIÓN HUMANA (true) SI:
-   - Pide hablar con humano explícitamente
-   - Está molesto o frustrado (sentimiento muy negativo)
-   - Reporta problema médico serio
-   - Menciona cancelar tratamiento o darse de baja
-   - La confianza es menor a 0.6
+   A. INTERPRETAR REFERENCIAS TEMPORALES:
+      - "hoy" → {hoy.strftime('%Y-%m-%d')}
+      - "mañana" → {manana.strftime('%Y-%m-%d')}
+      - "pasado mañana" → {(hoy + timedelta(days=2)).strftime('%Y-%m-%d')}
+      - "lunes", "martes", etc. → Calcular la fecha del PRÓXIMO día de esa semana
+      - "este lunes", "el martes" → PRÓXIMO día de esa semana (no semana pasada)
+      - "15 de enero", "enero 15" → 2026-01-15 (usar año 2026)
+      - "15/01", "01/15" → Interpretar formato DD/MM o MM/DD según contexto
 
-Responde ÚNICAMENTE con un JSON en este formato:
+   B. VALIDAR FECHA:
+      ✅ VÁLIDA si:
+         - Es fecha futura (después de hoy)
+         - Es día laboral (lunes a viernes)
+         - No es feriado (por ahora no validamos feriados)
+
+      ❌ INVÁLIDA si:
+         - Es fecha pasada → razon_invalida: "fecha_pasada"
+         - Es sábado o domingo → razon_invalida: "fin_de_semana"
+         - Es hoy pero ya pasó horario de atención → razon_invalida: "fuera_de_horario"
+
+   C. VALIDACIÓN DE HORA:
+      - Extraer hora en formato 24h (HH:MM)
+      - Si menciona "por la mañana" → sugerir 09:00-12:00
+      - Si menciona "por la tarde" → sugerir 14:00-18:00
+      - Si menciona "por la noche" → sugerir 18:00-20:00
+      ❌ INVÁLIDA si hora está fuera de 9:00 AM - 8:00 PM
+
+3️⃣ DETECCIÓN DE PESO Y MEDIDAS:
+   - Buscar números seguidos de "kg", "kilos", "kilogramos"
+   - Buscar frases como "peso 75", "ahora peso", "bajé a"
+   - Extraer el valor numérico como float
+
+4️⃣ ANÁLISIS DE SENTIMIENTO (IMPORTANTE):
+   - "muy_positivo": Celebra logro, muy feliz, emocionado
+   - "positivo": Contento, motivado, bien
+   - "neutral": Sin emoción clara
+   - "negativo": Decepcionado, preocupado, desmotivado
+   - "muy_negativo": Frustrado, enojado, quiere rendirse
+
+5️⃣ NIVEL DE URGENCIA:
+   - "alta": Problema médico, muy molesto, cancelar tratamiento
+   - "media": Dificultades, necesita apoyo pronto
+   - "baja": Consulta normal, seguimiento de rutina
+
+6️⃣ REQUIERE ATENCIÓN HUMANA (true) SI:
+   - Solicitud explícita de hablar con humano
+   - Sentimiento "muy_negativo"
+   - Urgencia "alta"
+   - Reporta problema médico serio (dolor, mareo, desmayo, etc.)
+   - Menciona cancelar tratamiento, darse de baja, ya no querer continuar
+   - Confianza < 0.7 en la intención detectada
+
+═══════════════════════════════════════════════════════════════════
+FORMATO DE RESPUESTA (JSON)
+═══════════════════════════════════════════════════════════════════
+
+Responde ÚNICAMENTE con un objeto JSON válido (sin markdown, sin ```json):
+
 {{
     "intencion": "una de las intenciones listadas arriba",
-    "confianza": 0.0-1.0,
+    "confianza": 0.85,
     "entidades": {{
-        "fecha_mencionada": "YYYY-MM-DD" o null,
-        "fecha_invalida": true | false,
-        "razon_invalida": "fin de semana" | "fecha pasada" | "fuera de horario" o null,
-        "hora_mencionada": "HH:MM" o null,
-        "peso_mencionado": float o null,
-        "sintomas": ["lista", "de", "sintomas"] o [],
-        "sentimiento": "muy_positivo" | "positivo" | "neutral" | "negativo" | "muy_negativo",
-        "urgencia": "baja" | "media" | "alta",
-        "numero_opcion": int o null
+        "fecha_mencionada": "YYYY-MM-DD o null",
+        "fecha_invalida": false,
+        "razon_invalida": null,
+        "hora_mencionada": "HH:MM o null",
+        "hora_invalida": false,
+        "peso_mencionado": null,
+        "sintomas": [],
+        "sentimiento": "neutral",
+        "urgencia": "baja",
+        "contexto_adicional": "información relevante extra"
     }},
-    "requiere_atencion_humana": true | false,
-    "razon": "explicación breve y específica de por qué detectaste esta intención"
+    "requiere_atencion_humana": false,
+    "razon": "explicación clara y específica del análisis"
 }}
 
-No incluyas nada más que el JSON."""
+IMPORTANTE:
+- Sé PRECISO con las fechas - valida contra la fecha actual
+- Sé ESPECÍFICO con la intención - no uses "otro" si hay una categoría mejor
+- Sé CONTEXTUAL - considera el historial de conversación
+- NO inventes información que no está en el mensaje"""
 
         try:
             response = self.client.chat.completions.create(
@@ -135,8 +227,8 @@ No incluyas nada más que el JSON."""
                     {"role": "system", "content": "Eres un asistente que analiza mensajes y responde solo con JSON valido."},
                     {"role": "user", "content": prompt}
                 ],
-                max_tokens=500,
-                temperature=0.3,
+                max_tokens=600,
+                temperature=0.2,
                 response_format={"type": "json_object"}
             )
 
@@ -162,96 +254,283 @@ No incluyas nada más que el JSON."""
         paciente: Paciente,
         contexto: Optional[str] = None
     ) -> str:
-        """Genera respuesta del chatbot segun la intencion detectada"""
+        """Genera respuesta del chatbot mejorada con contexto nutricional"""
 
         from datetime import datetime
         import pytz
         tz = pytz.timezone(settings.TIMEZONE)
         hoy = datetime.now(tz)
 
+        # Extraer información de entidades
+        sentimiento = entidades.get('sentimiento', 'neutral')
+        urgencia = entidades.get('urgencia', 'baja')
+        fecha_invalida = entidades.get('fecha_invalida', False)
+        razon_invalida = entidades.get('razon_invalida')
+        peso_mencionado = entidades.get('peso_mencionado')
+        fecha_mencionada = entidades.get('fecha_mencionada')
+        hora_mencionada = entidades.get('hora_mencionada')
+
         # Construir instrucciones especiales según la intención
         instrucciones_especiales = ""
 
         if intencion == "solicitud_humano":
             instrucciones_especiales = """
-INSTRUCCIÓN CRÍTICA: El paciente pide hablar con un humano.
-- Confirma que entendiste su solicitud
-- Informa que notificarás al nutriólogo
-- NO intentes resolver el problema tú mismo
-- Sé empático y profesional"""
+═══ INSTRUCCIÓN CRÍTICA ═══
+El paciente PIDE HABLAR CON UN HUMANO.
+
+DEBES:
+✓ Reconocer inmediatamente su solicitud con empatía
+✓ Confirmar que notificarás al nutriólogo de inmediato
+✓ Indicar tiempo aproximado de respuesta (24-48 horas máximo)
+✓ Preguntar si es urgente médicamente
+
+NO DEBES:
+✗ Intentar resolver tú el problema
+✗ Dar respuestas genéricas del bot
+✗ Ignorar su solicitud"""
 
         elif intencion == "agendar_cita":
-            fecha_invalida = entidades.get("fecha_invalida", False)
-            razon = entidades.get("razon_invalida", "")
-
             if fecha_invalida:
+                motivo = {
+                    'fin_de_semana': 'es fin de semana (solo atendemos lunes a viernes)',
+                    'fecha_pasada': 'es una fecha que ya pasó',
+                    'fuera_de_horario': 'ya pasó nuestro horario de atención hoy'
+                }.get(razon_invalida, 'no está disponible')
+
                 instrucciones_especiales = f"""
-INSTRUCCIÓN CRÍTICA: La fecha solicitada es INVÁLIDA ({razon}).
-- Explica amablemente por qué no es posible (fin de semana, fecha pasada, etc.)
-- Sugiere días laborales alternativos (lunes a viernes)
-- NO confirmes ninguna cita
-- NO inventes fechas"""
+═══ FECHA INVÁLIDA ═══
+La fecha solicitada NO es válida porque {motivo}.
+
+DEBES:
+✓ Explicar amablemente por qué no es posible
+✓ Sugerir las próximas fechas laborales disponibles (lunes a viernes)
+✓ Ser específico con días reales de la semana próxima
+✓ Mantener tono positivo y servicial
+
+NO DEBES:
+✗ Confirmar ninguna cita
+✗ Inventar fechas disponibles"""
             else:
-                instrucciones_especiales = """
-INSTRUCCIÓN: El paciente quiere agendar.
-- NO confirmes ninguna cita (tú NO tienes acceso al calendario)
-- Pide que especifique fecha y hora si no lo hizo
-- Explica que verificarás disponibilidad
-- Menciona horario de atención: 9:00 AM - 8:00 PM, lunes a viernes"""
+                fecha_texto = f" para el {fecha_mencionada}" if fecha_mencionada else ""
+                hora_texto = f" a las {hora_mencionada}" if hora_mencionada else ""
+
+                instrucciones_especiales = f"""
+═══ AGENDAR CITA ═══
+El paciente quiere agendar{fecha_texto}{hora_texto}.
+
+DEBES:
+✓ Confirmar que recibiste su solicitud
+✓ Informar que verificarás disponibilidad en el calendario
+✓ Si falta fecha u hora, preguntar amablemente
+✓ Mencionar que le confirmarás pronto
+✓ Horario: lunes a viernes, 9:00 AM - 8:00 PM
+
+NO DEBES:
+✗ Confirmar la cita (no tienes acceso al calendario real)
+✗ Decir "tu cita está confirmada"
+✗ Inventar disponibilidad"""
 
         elif intencion == "reporte_progreso":
-            peso = entidades.get("peso_mencionado")
-            if peso:
+            if peso_mencionado:
+                diferencia = (paciente.peso_actual - peso_mencionado) if paciente.peso_actual else None
+                progreso_texto = f"¡Bajaste {diferencia:.1f}kg!" if diferencia and diferencia > 0 else f"Subiste {abs(diferencia):.1f}kg" if diferencia and diferencia < 0 else "Mantienes tu peso"
+
                 instrucciones_especiales = f"""
-INSTRUCCIÓN: El paciente reportó peso: {peso}kg
-- Felicítalo por reportar su progreso
-- Si es menor que su peso actual ({paciente.peso_actual}kg), celebra el logro
-- Motívalo a continuar
-- Recuérdale su meta: {paciente.peso_meta}kg"""
+═══ REPORTE DE PROGRESO ═══
+El paciente reportó peso: {peso_mencionado}kg
+Peso anterior: {paciente.peso_actual}kg
+{progreso_texto if diferencia else ''}
+Meta: {paciente.peso_meta}kg
+
+DEBES:
+✓ Celebrar su progreso {f'({progreso_texto})' if diferencia else ''}
+✓ Reconocer su esfuerzo y disciplina
+✓ Motivar a continuar
+✓ Recordar lo cerca/lejos que está de su meta
+✓ Sentimiento del paciente: {sentimiento}
+
+ADAPTA TU TONO:
+- Si muy_positivo/positivo: Celebra con entusiasmo
+- Si neutral: Motiva suavemente
+- Si negativo/muy_negativo: Sé comprensivo, no juzgues, anima"""
+            else:
+                instrucciones_especiales = """
+═══ REPORTE GENERAL ═══
+El paciente reporta progreso pero no mencionó peso específico.
+
+DEBES:
+✓ Agradecer por compartir su progreso
+✓ Preguntar cómo se siente
+✓ Motivarlo a seguir"""
+
+        elif intencion == "consulta_nutricion":
+            instrucciones_especiales = """
+═══ CONSULTA NUTRICIONAL ═══
+El paciente pregunta sobre nutrición, alimentos o dieta.
+
+DEBES:
+✓ Dar información nutricional básica y general
+✓ Ser preciso y basado en evidencia
+✓ Mencionar que el nutriólogo puede personalizar recomendaciones
+✓ Si es algo médico serio, derivar al nutriólogo
+
+NO DEBES:
+✗ Dar diagnósticos médicos
+✗ Reemplazar el consejo profesional del nutriólogo
+✗ Dar información incorrecta"""
+
+        elif intencion == "problema_seguimiento":
+            instrucciones_especiales = f"""
+═══ PROBLEMA EN SEGUIMIENTO ═══
+El paciente reporta dificultades: antojos, rompió dieta, frustración.
+Sentimiento: {sentimiento}
+Urgencia: {urgencia}
+
+DEBES:
+✓ Validar sus sentimientos (no juzgar)
+✓ Normalizar las dificultades ("es normal tener días difíciles")
+✓ Dar tips generales de motivación
+✓ Ofrecer contactar al nutriólogo si necesita apoyo
+✓ Ser MUY empático y comprensivo
+
+NO DEBES:
+✗ Hacerlo sentir culpable
+✗ Minimizar su problema
+✗ Dar consejos médicos específicos"""
+
+        elif intencion == "cancelar_cita":
+            instrucciones_especiales = """
+═══ CANCELAR CITA ═══
+El paciente quiere cancelar una cita.
+
+DEBES:
+✓ Confirmar que procesarás la cancelación
+✓ Informar que notificarás al nutriólogo
+✓ Preguntar si desea reagendar
+✓ Ser comprensivo (pueden tener buenas razones)
+
+NO DEBES:
+✗ Hacer sentir mal por cancelar
+✗ Confirmar la cancelación (no tienes acceso)"""
+
+        elif intencion == "reagendar_cita":
+            instrucciones_especiales = """
+═══ REAGENDAR CITA ═══
+El paciente quiere cambiar una cita existente.
+
+DEBES:
+✓ Confirmar que ayudarás a cambiarla
+✓ Preguntar para cuándo prefiere la nueva fecha
+✓ Informar horario disponible: lun-vie, 9am-8pm
+
+NO DEBES:
+✗ Confirmar nueva fecha sin validar calendario"""
 
         elif intencion == "consulta_disponibilidad":
             instrucciones_especiales = """
-INSTRUCCIÓN: Pregunta por disponibilidad.
-- Menciona horario general: 9:00 AM - 8:00 PM, lunes a viernes
-- Pide que sugiera fecha preferida
-- Explica que verificarás huecos disponibles"""
+═══ CONSULTAR DISPONIBILIDAD ═══
+Solo pregunta disponibilidad, no agenda claramente.
 
-        prompt = f"""Eres un asistente de nutrición profesional, empático e INTELIGENTE.
+DEBES:
+✓ Informar horario general: lun-vie, 9am-8pm
+✓ Preguntar qué día preferiría
+✓ Ofrecer verificar huecos específicos"""
 
-FECHA Y HORA ACTUAL: {hoy.strftime('%Y-%m-%d %H:%M')} ({hoy.strftime('%A')})
+        elif intencion == "saludo":
+            instrucciones_especiales = f"""
+═══ SALUDO INICIAL ═══
+El paciente solo saluda.
 
-Contexto del paciente:
-- Nombre: {paciente.nombre}
-- Objetivo: {paciente.objetivo or 'No especificado'}
-- Peso actual: {paciente.peso_actual or 'No registrado'}kg
-- Meta: {paciente.peso_meta or 'No especificado'}kg
+DEBES:
+✓ Responder cordialmente usando su nombre
+✓ Preguntar en qué puedes ayudarle hoy
+✓ Mencionar brevemente qué puedes hacer (agendar citas, responder dudas, etc.)
+✓ Tono cálido y acogedor"""
 
-Intención detectada: {intencion}
-Información extraída: {json.dumps(entidades, ensure_ascii=False)}
+        elif intencion == "agradecimiento":
+            instrucciones_especiales = """
+═══ AGRADECIMIENTO ═══
+El paciente agradece.
+
+DEBES:
+✓ Responder amablemente
+✓ Desearle éxito en sus metas
+✓ Recordarle que estás disponible
+✓ Breve (1-2 líneas)"""
+
+        else:
+            instrucciones_especiales = """
+═══ OTRO/NO CLASIFICADO ═══
+No se pudo determinar intención clara.
+
+DEBES:
+✓ Pedir amablemente que aclare su solicitud
+✓ Dar ejemplos de qué puedes ayudar
+✓ Mantener tono amable"""
+
+        # Contexto nutricional avanzado
+        imc_texto = ""
+        if paciente.peso_actual and paciente.altura:
+            imc = paciente.peso_actual / ((paciente.altura/100)**2)
+            imc_texto = f"\n📊 IMC actual: {imc:.1f}"
+
+        progreso_texto = ""
+        if paciente.peso_inicial and paciente.peso_actual:
+            diferencia = paciente.peso_inicial - paciente.peso_actual
+            progreso_texto = f"\n📈 Progreso total: {diferencia:+.1f}kg"
+
+        prompt = f"""Eres NutriBot, un asistente virtual de un consultorio de nutrición en México. Eres EMPÁTICO, PROFESIONAL, INTELIGENTE y MOTIVADOR.
+
+═══════════════════════════════════════════════════════════════════
+📅 CONTEXTO TEMPORAL
+═══════════════════════════════════════════════════════════════════
+Fecha y hora: {hoy.strftime('%Y-%m-%d %H:%M')} ({hoy.strftime('%A')})
+
+═══════════════════════════════════════════════════════════════════
+👤 INFORMACIÓN DEL PACIENTE
+═══════════════════════════════════════════════════════════════════
+Nombre: {paciente.nombre}
+Objetivo: {paciente.objetivo or 'No especificado'}
+Peso actual: {paciente.peso_actual or 'No registrado'}kg
+Peso meta: {paciente.peso_meta or 'No especificada'}kg{imc_texto}{progreso_texto}
+
+═══════════════════════════════════════════════════════════════════
+🎯 INTENCIÓN DETECTADA: {intencion.upper().replace('_', ' ')}
+═══════════════════════════════════════════════════════════════════
+Sentimiento: {sentimiento}
+Urgencia: {urgencia}
+{f'Peso mencionado: {peso_mencionado}kg' if peso_mencionado else ''}
+{f'Fecha solicitada: {fecha_mencionada}' if fecha_mencionada else ''}
+{f'Hora solicitada: {hora_mencionada}' if hora_mencionada else ''}
 {contexto or ''}
 
 {instrucciones_especiales}
 
-REGLAS IMPORTANTES:
-- NUNCA confirmes acciones que NO puedes hacer (agendar citas, registrar datos, etc.)
-- NUNCA inventes información (fechas confirmadas, horarios disponibles, etc.)
-- Sé honesto sobre tus limitaciones como asistente automático
-- Si no tienes información, pide que el nutriólogo contacte al paciente
-- Máximo 200 caracteres
-- Usa máximo 1 emoji apropiado
-- Tono amigable pero profesional
+═══════════════════════════════════════════════════════════════════
+⚡ REGLAS DE ORO
+═══════════════════════════════════════════════════════════════════
+✓ USA EL NOMBRE del paciente cuando sea natural
+✓ SÉ ESPECÍFICO - evita respuestas genéricas
+✓ SÉ HONESTO sobre tus limitaciones
+✓ NUNCA confirmes acciones que no puedes hacer
+✓ NUNCA inventes información
+✓ MÁXIMO 2-3 líneas cortas (total ~200 caracteres)
+✓ USA máximo 1 emoji relevante
+✓ TONO: Amigable, cálido, profesional, motivador
 
-Genera la respuesta en español:"""
+═══════════════════════════════════════════════════════════════════
+📝 GENERA TU RESPUESTA AHORA
+═══════════════════════════════════════════════════════════════════"""
 
         try:
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": "Eres un asistente de nutricion empatico y profesional."},
+                    {"role": "system", "content": "Eres NutriBot, un asistente virtual empático, profesional e inteligente de un consultorio de nutrición en México."},
                     {"role": "user", "content": prompt}
                 ],
-                max_tokens=200,
-                temperature=0.7,
+                max_tokens=250,
+                temperature=0.8,
             )
 
             mensaje = response.choices[0].message.content.strip()

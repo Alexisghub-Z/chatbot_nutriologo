@@ -179,6 +179,48 @@ async def actualizar_paciente(
     return PacienteResponse(**paciente_dict)
 
 
+@router.patch("/{paciente_id}", response_model=PacienteResponse)
+async def actualizar_parcial_paciente(
+    paciente_id: UUID,
+    paciente_data: PacienteUpdate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
+):
+    """
+    Actualiza parcialmente un paciente (PATCH)
+    Útil para actualizar solo notificaciones u otros campos específicos
+    """
+    paciente = db.query(Paciente).filter(Paciente.id == paciente_id).first()
+
+    if not paciente:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Paciente no encontrado"
+        )
+
+    # Actualizar solo los campos proporcionados
+    update_data = paciente_data.model_dump(exclude_unset=True)
+
+    # Log específico para notificaciones
+    if "recordatorios_activos" in update_data:
+        estado = "activadas" if update_data["recordatorios_activos"] else "desactivadas"
+        logger.info(f"Notificaciones {estado} para paciente: {paciente.nombre} ({paciente.id})")
+
+    for field, value in update_data.items():
+        setattr(paciente, field, value)
+
+    db.commit()
+    db.refresh(paciente)
+
+    # Retornar con propiedades calculadas
+    paciente_dict = paciente.__dict__.copy()
+    paciente_dict['imc'] = paciente.imc
+    paciente_dict['progreso_peso'] = paciente.progreso_peso
+    paciente_dict['porcentaje_progreso'] = paciente.porcentaje_progreso
+
+    return PacienteResponse(**paciente_dict)
+
+
 @router.delete("/{paciente_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def eliminar_paciente(
     paciente_id: UUID,

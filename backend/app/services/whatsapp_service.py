@@ -44,6 +44,11 @@ class WhatsAppService:
             # Formatear número para WhatsApp
             to_number = f"whatsapp:{format_telefono(telefono)}"
 
+            logger.info(f"🔧 Intentando enviar mensaje:")
+            logger.info(f"   From: {self.from_number}")
+            logger.info(f"   To: {to_number}")
+            logger.info(f"   Body: {mensaje[:50]}...")
+
             # Enviar mensaje
             message = self.client.messages.create(
                 from_=self.from_number,

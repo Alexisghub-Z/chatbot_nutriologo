@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, TIMESTAMP, Boolean, Text, text, ForeignKey
+from sqlalchemy import Column, String, TIMESTAMP, Boolean, Text, text, ForeignKey, Numeric
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -13,7 +13,7 @@ class Recordatorio(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     paciente_id = Column(UUID(as_uuid=True), ForeignKey("pacientes.id", ondelete="CASCADE"), nullable=False, index=True)
 
-    tipo = Column(String(50), nullable=False)  # 'consulta', 'checkin', 'motivacional', 'habito', 'solicitud_datos'
+    tipo = Column(String(50), nullable=False)  # 'consulta', 'checkin', 'motivacional', 'habito', 'solicitud_datos', 'cita_24h', 'seguimiento'
 
     # Programación
     fecha_programada = Column(TIMESTAMP, nullable=False, index=True)
@@ -32,6 +32,12 @@ class Recordatorio(Base):
 
     # IDs externos
     twilio_message_sid = Column(String(100), nullable=True)
+
+    # Costos (en USD)
+    costo_twilio = Column(Numeric(10, 5), default=0.005)  # Tarifa fija de Twilio
+    costo_meta = Column(Numeric(10, 5), default=0.0)      # Tarifa de Meta (varía según tipo)
+    costo_total = Column(Numeric(10, 5), default=0.005)   # Suma de ambos
+    en_ventana_servicio = Column(Boolean, default=False)  # Si fue enviado dentro de ventana de 24h
 
     # Timestamps
     created_at = Column(TIMESTAMP, server_default=text("NOW()"))

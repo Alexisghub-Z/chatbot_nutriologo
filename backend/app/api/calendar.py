@@ -107,10 +107,9 @@ async def crear_evento(
     Crea un evento en Google Calendar
     """
     try:
-        # Verificar que el paciente existe y pertenece al usuario
+        # Verificar que el paciente existe
         paciente = db.query(Paciente).filter(
             Paciente.id == request.paciente_id,
-            Paciente.nutriologo_id == current_user.id,
             Paciente.activo == True
         ).first()
 

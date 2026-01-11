@@ -1,0 +1,307 @@
+.conversaciones-container {
+  height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+}
+
+.conversaciones-layout {
+  display: flex;
+  height: 100%;
+  gap: 0;
+}
+
+.pacientes-sidebar {
+  width: 300px;
+  background: var(--card-bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+.pacientes-sidebar h2 {
+  padding: 20px;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 18px;
+}
+
+.pacientes-list {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.paciente-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 20px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.2s;
+}
+
+.paciente-item:hover {
+  background: var(--bg);
+}
+
+.paciente-item.active {
+  background: var(--primary);
+  color: white;
+}
+
+.paciente-item.active .paciente-telefono {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.paciente-avatar {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.paciente-item.active .paciente-avatar {
+  background: white;
+  color: var(--primary);
+}
+
+.paciente-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.paciente-nombre {
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.paciente-telefono {
+  font-size: 13px;
+  color: var(--text-light);
+  margin-top: 2px;
+}
+
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.chat-header {
+  background: var(--card-bg);
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.paciente-avatar-large {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.chat-header-info h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.chat-header-info p {
+  margin: 2px 0 0 0;
+  font-size: 14px;
+  color: var(--text-light);
+}
+
+.mensajes-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mensaje {
+  display: flex;
+  max-width: 70%;
+}
+
+.mensaje.paciente {
+  align-self: flex-start;
+}
+
+.mensaje.nutriologo {
+  align-self: flex-end;
+}
+
+.mensaje-content {
+  background: var(--card-bg);
+  padding: 12px 16px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.mensaje.nutriologo .mensaje-content {
+  background: var(--primary);
+  color: white;
+}
+
+.mensaje-content p {
+  margin: 0 0 6px 0;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+
+.mensaje-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-light);
+}
+
+.mensaje.nutriologo .mensaje-meta {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mensaje-fecha {
+  font-weight: 500;
+}
+
+.mensaje-plataforma {
+  background: rgba(0, 0, 0, 0.1);
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.no-mensajes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-light);
+}
+
+.no-mensajes p {
+  margin: 5px 0;
+}
+
+.text-muted {
+  font-size: 14px;
+  color: var(--text-light);
+}
+
+.mensaje-input-form {
+  background: var(--card-bg);
+  padding: 15px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 10px;
+}
+
+.mensaje-input {
+  flex: 1;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.mensaje-input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.no-seleccion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-light);
+  font-size: 16px;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  font-size: 18px;
+  color: var(--text-light);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  padding: 20px;
+}
+
+.empty-state p {
+  margin: 5px 0;
+  font-size: 18px;
+  color: var(--text-light);
+}
+
+@media (max-width: 768px) {
+  .pacientes-sidebar {
+    width: 250px;
+  }
+
+  .mensaje {
+    max-width: 85%;
+  }
+}
+
+@media (max-width: 600px) {
+  .conversaciones-layout {
+    flex-direction: column;
+  }
+
+  .pacientes-sidebar {
+    width: 100%;
+    max-height: 200px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pacientes-list {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .paciente-item {
+    min-width: 200px;
+    border-right: 1px solid var(--border);
+    border-bottom: none;
+  }
+
+  .mensaje {
+    max-width: 90%;
+  }
+}

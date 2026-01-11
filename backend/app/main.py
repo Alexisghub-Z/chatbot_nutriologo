@@ -22,7 +22,7 @@ app = FastAPI(
     debug=settings.DEBUG
 )
 
-# Configurar CORS - Orígenes temporales hardcodeados hasta arreglar .env
+# Configurar CORS - Permitir peticiones desde el frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -32,10 +32,13 @@ app.add_middleware(
         "http://127.0.0.1:8080",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:3000",
+        "null"  # Para archivos locales y algunas pruebas
     ],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=3600,
 )
 
 
@@ -89,17 +92,22 @@ async def debug_cors():
 
 
 # Importar y registrar routers
-from app.api import auth, pacientes, test_ia, google_auth, calendar
+from app.api import auth, pacientes, test_ia, google_auth, calendar, citas, chatbot, scheduler_test, mensajes, webhooks, estadisticas
 
 app.include_router(auth.router, prefix="/api/auth", tags=["Autenticación"])
 app.include_router(pacientes.router, prefix="/api/pacientes", tags=["Pacientes"])
 app.include_router(test_ia.router, prefix="/api/test-ia", tags=["🧪 Test IA (GPT-4o-mini)"])
 app.include_router(google_auth.router, prefix="/api/google", tags=["🗓️ Google Calendar Auth"])
 app.include_router(calendar.router, prefix="/api/calendar", tags=["📅 Calendario"])
+app.include_router(citas.router, prefix="/api/citas", tags=["Citas"])
+app.include_router(chatbot.router, prefix="/api/chatbot", tags=["🤖 Chatbot"])
+app.include_router(scheduler_test.router, prefix="/api/scheduler-test", tags=["🧪 Test Scheduler"])
+app.include_router(mensajes.router, prefix="/api/mensajes", tags=["💬 Mensajes"])
+app.include_router(webhooks.router, prefix="/api/webhooks", tags=["📞 Webhooks"])
+app.include_router(estadisticas.router, prefix="/api/estadisticas", tags=["📊 Estadísticas y Costos"])
 
 # Routers pendientes de implementar:
-# from app.api import citas, recordatorios, conversaciones, dashboard
-# app.include_router(citas.router, prefix="/api/citas", tags=["Citas"])
+# from app.api import recordatorios, conversaciones, dashboard
 # app.include_router(recordatorios.router, prefix="/api/recordatorios", tags=["Recordatorios"])
 # app.include_router(conversaciones.router, prefix="/api/conversaciones", tags=["Conversaciones"])
 # app.include_router(dashboard.router, prefix="/api/dashboard", tags=["Dashboard"])
