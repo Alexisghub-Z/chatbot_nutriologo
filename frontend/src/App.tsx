@@ -4,6 +4,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Pacientes from './pages/Pacientes';
 import Citas from './pages/Citas';
+import Consultas from './pages/Consultas';
 import Conversaciones from './pages/Conversaciones';
 import Configuracion from './pages/Configuracion';
 import Estadisticas from './pages/Estadisticas';
@@ -50,6 +51,7 @@ function App() {
           <Route index element={<Dashboard />} />
           <Route path="pacientes" element={<Pacientes />} />
           <Route path="citas" element={<Citas />} />
+          <Route path="consultas" element={<Consultas />} />
           <Route path="conversaciones" element={<Conversaciones />} />
           <Route path="estadisticas" element={<Estadisticas />} />
           <Route path="configuracion" element={<Configuracion />} />

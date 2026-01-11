@@ -35,11 +35,14 @@ function Layout({ setIsAuthenticated }: LayoutProps) {
           <Link to="/citas" className={isActive('/citas')}>
             Citas
           </Link>
+          <Link to="/consultas" className={isActive('/consultas')}>
+            Consultas
+          </Link>
           <Link to="/conversaciones" className={isActive('/conversaciones')}>
             Conversaciones
           </Link>
           <Link to="/estadisticas" className={isActive('/estadisticas')}>
-            📊 Costos
+            Costos
           </Link>
           <Link to="/configuracion" className={isActive('/configuracion')}>
             Configuración

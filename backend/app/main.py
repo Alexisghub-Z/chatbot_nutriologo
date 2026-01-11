@@ -92,10 +92,11 @@ async def debug_cors():
 
 
 # Importar y registrar routers
-from app.api import auth, pacientes, test_ia, google_auth, calendar, citas, chatbot, scheduler_test, mensajes, webhooks, estadisticas
+from app.api import auth, pacientes, test_ia, google_auth, calendar, citas, chatbot, scheduler_test, mensajes, webhooks, estadisticas, consultas
 
 app.include_router(auth.router, prefix="/api/auth", tags=["Autenticación"])
 app.include_router(pacientes.router, prefix="/api/pacientes", tags=["Pacientes"])
+app.include_router(consultas.router, prefix="/api/consultas", tags=["📋 Consultas"])
 app.include_router(test_ia.router, prefix="/api/test-ia", tags=["🧪 Test IA (GPT-4o-mini)"])
 app.include_router(google_auth.router, prefix="/api/google", tags=["🗓️ Google Calendar Auth"])
 app.include_router(calendar.router, prefix="/api/calendar", tags=["📅 Calendario"])
